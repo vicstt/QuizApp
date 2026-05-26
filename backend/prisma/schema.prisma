@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int     @id @default(autoincrement())
+  email     String  @unique
+  password  String
+  username  String  @unique
+  firstName String?
+  lastName  String?
+  role      Role    @default(PARTICIPANT)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  createdQuizzes   Quiz[]
+  sessions         QuizSession[]
+  sessionParticipants SessionParticipant[]
+  answers          Answer[]
+
+  @@map("users")
+}
+
+enum Role {
+  PARTICIPANT
+  ORGANIZER
+}
+
+model Quiz {
+  id              Int     @id @default(autoincrement())
+  creatorId       Int
+  creator         User    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  category        String?
+  difficulty      Difficulty @default(MEDIUM)
+  timeLimit       Int?    // в секундах, null = бесконечность
+  maxParticipants Int?
+  isPublished     Boolean @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  questions       Question[]
+  sessions        QuizSession[]
+
+  @@map("quizzes")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model Question {
+  id              Int     @id @default(autoincrement())
+  quizId          Int
+  quiz            Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  order           Int     // порядок вопроса в квизе
+  type            QuestionType
+  questionText    String
+  imageUrl        String?
+  correctAnswer   String? // для TEXT вопросов - правильный ответ
+  points          Int     @default(1)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  options         QuestionOption[]
+  answers         Answer[]
+
+  @@map("questions")
+}
+
+enum QuestionType {
+  TEXT
+  IMAGE
+  MULTIPLE_CHOICE
+}
+
+model QuestionOption {
+  id        Int     @id @default(autoincrement())
+  questionId Int
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionText String?
+  optionImage String?
+  isCorrect Boolean @default(false)
+  order     Int
+
+  // Relations
+  answers   Answer[] // <-- Много ответов могут ссылаться на эту опцию
+
+  @@map("question_options")
+}
+
+model QuizSession {
+  id              Int     @id @default(autoincrement())
+  quizId          Int
+  quiz            Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  organizerId     Int
+  organizer       User    @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  roomCode        String  @unique
+  status          SessionStatus @default(WAITING)
+  currentQuestionId Int?
+  startedAt       DateTime?
+  endedAt         DateTime?
+  createdAt       DateTime @default(now())
+
+  // Relations
+  participants    SessionParticipant[]
+  answers         Answer[]
+
+  @@map("quiz_sessions")
+}
+
+enum SessionStatus {
+  WAITING
+  IN_PROGRESS
+  FINISHED
+}
+
+model SessionParticipant {
+  id        Int     @id @default(autoincrement())
+  sessionId Int
+  session   QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+  score     Int     @default(0)
+  rank      Int?
+
+  @@unique([sessionId, userId])
+  @@map("session_participants")
+}
+
+model Answer {
+  id        Int     @id @default(autoincrement())
+  sessionId Int
+  session   QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId Int
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selectedOptions Int[]  // массив id опций (может быть устаревшим, если используем связи)
+  
+  // Новое поле: опциональная связь с QuestionOption
+  questionOptionId Int?
+  questionOption   QuestionOption? @relation(fields: [questionOptionId], references: [id])
+
+  isCorrect Boolean?
+  pointsEarned Int?
+  answeredAt DateTime @default(now())
+
+  @@map("answers")
+}

@@ -1,0 +1,418 @@
+import express from 'express'
+import cors from 'cors'
+import { createServer } from 'http'
+import { Server } from 'socket.io'
+import dotenv from 'dotenv'
+import { verifyToken } from './utils/jwt'
+import authRoutes from './routes/auth'
+import quizzesRoutes from './routes/quizzes'
+import questionsRoutes from './routes/questions'
+import sessionsRoutes from './routes/sessions'
+import { PrismaClient } from '@prisma/client'
+
+dotenv.config()
+
+const app = express()
+const httpServer = createServer(app)
+const prisma = new PrismaClient()
+
+const io = new Server(httpServer, {
+  cors: {
+    origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+    methods: ['GET', 'POST'],
+  },
+})
+
+app.use(cors({
+  origin: true,
+  credentials: true
+}));
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() })
+})
+
+app.use('/api/auth', authRoutes)
+app.use('/api/quizzes', quizzesRoutes)
+app.use('/api/questions', questionsRoutes)
+app.use('/api/sessions', sessionsRoutes)
+
+const rooms = new Map<string, Set<string>>()
+// socketId → { userId, roomCode, role }
+const socketMeta = new Map<string, { userId: number; roomCode: string; role: string }>()
+
+io.on('connection', (socket) => {
+  console.log('User connected:', socket.id)
+
+  socket.on('join_quiz', async (data: { roomCode: string; token: string }) => {
+    try {
+      const user = verifyToken(data.token)
+
+      const session = await prisma.quizSession.findUnique({
+        where: { roomCode: data.roomCode },
+        include: { quiz: true },
+      })
+
+      if (!session) {
+        socket.emit('error', { message: 'Комната не найдена' })
+        return
+      }
+
+      if (session.status === 'FINISHED') {
+        socket.emit('error', { message: 'Квиз уже завершён' })
+        return
+      }
+
+      if (user.role === 'PARTICIPANT') {
+        await prisma.sessionParticipant.upsert({
+          where: { sessionId_userId: { sessionId: session.id, userId: user.userId } },
+          create: { sessionId: session.id, userId: user.userId },
+          update: {},
+        })
+      }
+
+      socket.join(data.roomCode)
+      if (!rooms.has(data.roomCode)) rooms.set(data.roomCode, new Set())
+      rooms.get(data.roomCode)!.add(socket.id)
+      socketMeta.set(socket.id, { userId: user.userId, roomCode: data.roomCode, role: user.role })
+
+      const participants = await prisma.sessionParticipant.findMany({
+        where: { sessionId: session.id },
+        include: { user: { select: { id: true, username: true, firstName: true } } },
+      })
+
+      io.to(data.roomCode).emit('participant_joined', {
+        userId: user.userId,
+        username: user.role === 'ORGANIZER' ? 'Организатор' : undefined,
+        participants: participants.map((p) => ({
+          id: p.userId,
+          username: p.user.firstName || p.user.username,
+          score: p.score,
+        })),
+      })
+
+      socket.emit('joined_successfully', { session, role: user.role })
+    } catch {
+      socket.emit('error', { message: 'Ошибка авторизации' })
+    }
+  })
+
+  socket.on('start_quiz', async (data: { roomCode: string; token: string }) => {
+    try {
+      const user = verifyToken(data.token)
+      if (user.role !== 'ORGANIZER') {
+        socket.emit('error', { message: 'Только организатор может запустить квиз' })
+        return
+      }
+
+      const session = await prisma.quizSession.findUnique({
+        where: { roomCode: data.roomCode },
+        include: { quiz: { include: { questions: { include: { options: true }, orderBy: { order: 'asc' } } } } },
+      })
+
+      if (!session || session.organizerId !== user.userId) {
+        socket.emit('error', { message: 'Нет прав' })
+        return
+      }
+
+      const firstQuestion = session.quiz.questions[0]
+      if (!firstQuestion) {
+        socket.emit('error', { message: 'В квизе нет вопросов' })
+        return
+      }
+
+      await prisma.quizSession.update({
+        where: { id: session.id },
+        data: { status: 'IN_PROGRESS', startedAt: new Date(), currentQuestionId: firstQuestion.id },
+      })
+
+      const questionForParticipants = {
+        id: firstQuestion.id,
+        order: firstQuestion.order,
+        type: firstQuestion.type,
+        questionText: firstQuestion.questionText,
+        imageUrl: firstQuestion.imageUrl,
+        points: firstQuestion.points,
+        timeLimit: session.quiz.timeLimit,
+        totalQuestions: session.quiz.questions.length,
+        options: firstQuestion.options.map((o) => ({
+          id: o.id,
+          optionText: o.optionText,
+          optionImage: o.optionImage,
+          order: o.order,
+          // isCorrect скрыт для участников
+        })),
+      }
+
+      io.to(data.roomCode).emit('quiz_started', { quizTitle: session.quiz.title })
+      io.to(data.roomCode).emit('question_show', questionForParticipants)
+    } catch {
+      socket.emit('error', { message: 'Ошибка запуска квиза' })
+    }
+  })
+
+  socket.on('next_question', async (data: { roomCode: string; token: string }) => {
+    try {
+      const user = verifyToken(data.token)
+      if (user.role !== 'ORGANIZER') return
+
+      const session = await prisma.quizSession.findUnique({
+        where: { roomCode: data.roomCode },
+        include: {
+          quiz: {
+            include: {
+              questions: { include: { options: true }, orderBy: { order: 'asc' } },
+            },
+          },
+        },
+      })
+
+      if (!session || session.organizerId !== user.userId) return
+
+      const questions = session.quiz.questions
+      const currentIdx = questions.findIndex((q) => q.id === session.currentQuestionId)
+      const nextQuestion = questions[currentIdx + 1]
+
+      if (!nextQuestion) {
+        socket.emit('error', { message: 'Вопросов больше нет, завершите квиз' })
+        return
+      }
+
+      await prisma.quizSession.update({
+        where: { id: session.id },
+        data: { currentQuestionId: nextQuestion.id },
+      })
+
+      const questionForParticipants = {
+        id: nextQuestion.id,
+        order: nextQuestion.order,
+        type: nextQuestion.type,
+        questionText: nextQuestion.questionText,
+        imageUrl: nextQuestion.imageUrl,
+        points: nextQuestion.points,
+        timeLimit: session.quiz.timeLimit,
+        totalQuestions: questions.length,
+        options: nextQuestion.options.map((o) => ({
+          id: o.id,
+          optionText: o.optionText,
+          optionImage: o.optionImage,
+          order: o.order,
+        })),
+      }
+
+      io.to(data.roomCode).emit('question_show', questionForParticipants)
+    } catch {
+      socket.emit('error', { message: 'Ошибка перехода к следующему вопросу' })
+    }
+  })
+
+  socket.on('finish_quiz', async (data: { roomCode: string; token: string }) => {
+    try {
+      const user = verifyToken(data.token)
+      if (user.role !== 'ORGANIZER') {
+        socket.emit('error', { message: 'Только организатор может завершить квиз' })
+        return
+      }
+
+      const session = await prisma.quizSession.findUnique({
+        where: { roomCode: data.roomCode },
+        include: {
+          participants: {
+            include: { user: { select: { id: true, username: true, firstName: true } } },
+            orderBy: { score: 'desc' },
+          },
+        },
+      })
+
+      if (!session || session.organizerId !== user.userId) {
+        socket.emit('error', { message: 'Нет прав' })
+        return
+      }
+
+      await prisma.quizSession.update({
+        where: { id: session.id },
+        data: {
+          status: 'FINISHED',
+          endedAt: new Date(),
+          currentQuestionId: null,
+        },
+      })
+
+      const finalResults = session.participants.map((p, idx) => ({
+        rank: idx + 1,
+        userId: p.userId,
+        username: p.user.firstName || p.user.username,
+        score: p.score,
+      }))
+
+      io.to(data.roomCode).emit('quiz_finished', {
+        message: 'Квиз завершен!',
+        results: finalResults,
+      })
+    } catch (error) {
+      console.error('Finish quiz error:', error)
+      socket.emit('error', { message: 'Ошибка при завершении квиза' })
+    }
+  })
+
+  socket.on('submit_answer', async (data: {
+    token: string
+    sessionId: number
+    questionId: number
+    selectedOptionIds?: number[]
+    textAnswer?: string
+  }) => {
+    try {
+      const user = verifyToken(data.token)
+      const meta = socketMeta.get(socket.id)
+      if (!meta) return
+
+      const session = await prisma.quizSession.findUnique({
+        where: { id: data.sessionId },
+      })
+
+      if (!session || session.status !== 'IN_PROGRESS') {
+        socket.emit('error', { message: 'Сессия не активна' })
+        return
+      }
+
+      const existing = await prisma.answer.findFirst({
+        where: { sessionId: data.sessionId, questionId: data.questionId, userId: user.userId },
+      })
+
+      if (existing) {
+        socket.emit('error', { message: 'Вы уже ответили на этот вопрос' })
+        return
+      }
+
+      const question = await prisma.question.findUnique({ where: { id: data.questionId } })
+      if (!question) return
+
+      let isCorrect = false
+      let pointsEarned = 0
+      let correctOptionIds: number[] = []
+
+      if (question.type === 'TEXT') {
+        if (!data.textAnswer) {
+          socket.emit('error', { message: 'Ответ не может быть пустым' })
+          return
+        }
+        isCorrect = data.textAnswer.trim() === question.correctAnswer?.trim()
+        pointsEarned = isCorrect ? question.points : 0
+      }
+      else {
+        const correctOptions = await prisma.questionOption.findMany({
+          where: { questionId: data.questionId, isCorrect: true },
+        })
+
+        correctOptionIds = correctOptions.map((o) => o.id).sort()
+        const selectedIds = [...(data.selectedOptionIds || [])].sort()
+        isCorrect = JSON.stringify(correctOptionIds) === JSON.stringify(selectedIds)
+        pointsEarned = isCorrect ? question.points : 0
+      }
+
+      await prisma.answer.create({
+        data: {
+          sessionId: data.sessionId,
+          questionId: data.questionId,
+          userId: user.userId,
+          selectedOptions: data.selectedOptionIds || [],
+          isCorrect,
+          pointsEarned,
+        },
+      })
+
+      await prisma.sessionParticipant.updateMany({
+        where: { sessionId: data.sessionId, userId: user.userId },
+        data: { score: { increment: pointsEarned } },
+      })
+
+      socket.emit('answer_received', {
+        isCorrect,
+        pointsEarned,
+        correctOptionIds,
+      })
+
+      const leaderboard = await prisma.sessionParticipant.findMany({
+        where: { sessionId: data.sessionId },
+        include: { user: { select: { username: true, firstName: true } } },
+        orderBy: { score: 'desc' },
+      })
+
+      io.to(meta.roomCode).emit('leaderboard_update', {
+        leaderboard: leaderboard.map((p, i) => ({
+          rank: i + 1,
+          userId: p.userId,
+          username: p.user.firstName || p.user.username,
+          score: p.score,
+        })),
+      })
+    } catch {
+      socket.emit('error', { message: 'Ошибка при отправке ответа' })
+    }
+  })
+
+  socket.on('end_quiz', async (data: { roomCode: string; token: string }) => {
+    try {
+      const user = verifyToken(data.token)
+      if (user.role !== 'ORGANIZER') return
+
+      const session = await prisma.quizSession.findUnique({
+        where: { roomCode: data.roomCode },
+      })
+
+      if (!session || session.organizerId !== user.userId) return
+
+      await prisma.quizSession.update({
+        where: { id: session.id },
+        data: { status: 'FINISHED', endedAt: new Date() },
+      })
+
+      const leaderboard = await prisma.sessionParticipant.findMany({
+        where: { sessionId: session.id },
+        include: { user: { select: { username: true, firstName: true } } },
+        orderBy: { score: 'desc' },
+      })
+
+      await Promise.all(
+        leaderboard.map((p, i) =>
+          prisma.sessionParticipant.update({
+            where: { id: p.id },
+            data: { rank: i + 1 },
+          })
+        )
+      )
+
+      io.to(data.roomCode).emit('quiz_ended', {
+        leaderboard: leaderboard.map((p, i) => ({
+          rank: i + 1,
+          userId: p.userId,
+          username: p.user.firstName || p.user.username,
+          score: p.score,
+        })),
+      })
+
+      rooms.delete(data.roomCode)
+    } catch {
+      socket.emit('error', { message: 'Ошибка завершения квиза' })
+    }
+  })
+
+  socket.on('disconnect', () => {
+    const meta = socketMeta.get(socket.id)
+    if (meta) {
+      const room = rooms.get(meta.roomCode)
+      if (room) room.delete(socket.id)
+      socketMeta.delete(socket.id)
+    }
+    console.log('User disconnected:', socket.id)
+  })
+})
+
+const PORT = process.env.PORT || 5000
+
+httpServer.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`)
+})
+
+export { app, io }
