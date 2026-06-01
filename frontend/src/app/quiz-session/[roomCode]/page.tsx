@@ -90,9 +90,9 @@ export default function QuizSession() {
       onAnswerReceived: (data: any) => {
         setAnswered(true)
         if (data.isCorrect) {
-          toast.success(`✅ Правильно! +${data.pointsEarned} баллов!`)
+          toast.success(`Правильно! +${data.pointsEarned} баллов!`)
         } else {
-          toast.error('❌ Неправильный ответ')
+          toast.error('Неправильный ответ')
         }
       },
       onLeaderboardUpdate: (data: any) => {
@@ -121,12 +121,15 @@ export default function QuizSession() {
   const handleSubmitAnswer = () => {
     if (answered) return
 
-    if (currentQuestion?.type === 'TEXT') {
+    // Валидация для TEXT и IMAGE (текстовый ответ)
+    if (currentQuestion?.type === 'TEXT' || currentQuestion?.type === 'IMAGE') {
       if (!textAnswer.trim()) {
         toast.error('Введите ответ')
         return
       }
-    } else {
+    } 
+    // Валидация для MULTIPLE_CHOICE и IMAGE_CHOICE (выбор варианта)
+    else {
       if (selectedOptions.length === 0) {
         toast.error('Выберите вариант ответа')
         return
@@ -143,7 +146,7 @@ export default function QuizSession() {
       roomCode,
       questionId: currentQuestion?.id,
       selectedOptions,
-      textAnswer: currentQuestion?.type === 'TEXT' ? textAnswer : undefined,
+      textAnswer: (currentQuestion?.type === 'TEXT' || currentQuestion?.type === 'IMAGE') ? textAnswer : undefined,
       userId: user?.id,
     })
     setAnswered(true)
@@ -231,17 +234,18 @@ export default function QuizSession() {
                     </div>
                   ) : (
                     <div>
-                      <div className="bg-blue-50 rounded-lg p-6 mb-6">
+                      <div className="bg-white rounded-lg shadow p-6">
                         <p className="text-sm text-gray-500 mb-2">
                           Вопрос {currentQuestion.order + 1} из {currentQuestion.totalQuestions}
                         </p>
                         <h3 className="text-2xl font-bold mb-4">{currentQuestion.questionText}</h3>
 
+                        {/* Изображение для организатора (IMAGE и IMAGE_CHOICE) */}
                         {currentQuestion.imageUrl && (
                           <img
                             src={currentQuestion.imageUrl}
                             alt="Question"
-                            className="max-h-64 mx-auto mb-4 rounded"
+                            className="max-h-64 mx-auto mb-4 rounded object-contain"
                           />
                         )}
 
@@ -252,40 +256,43 @@ export default function QuizSession() {
                                 key={option.id}
                                 className={`p-3 rounded border ${
                                   option.isCorrect
-                                    ? 'bg-green-100 border-green-400'
-                                    : 'bg-white border-gray-200'
+                                    ? 'bg-green-900/30 border-green-500 text-green-300'
+                                    : 'bg-gray-800/50 border-gray-600 text-gray-300'
                                 }`}
                               >
-                                {option.optionText || `Вариант ${idx + 1}`}
+                                <span className="text-gray-200">{option.optionText || `Вариант ${idx + 1}`}</span>
                                 {option.isCorrect && (
-                                  <span className="ml-2 text-green-600 font-semibold">✓ Правильный</span>
+                                  <span className="ml-2 text-green-400 font-semibold">Правильный</span>
                                 )}
                               </div>
                             ))}
                           </div>
                         )}
 
-                        {currentQuestion.type === 'TEXT' && currentQuestion.correctAnswer && (
-                          <div className="mt-4 p-3 bg-green-100 rounded border border-green-400">
-                            <span className="font-semibold">Правильный ответ: </span>
-                            {currentQuestion.correctAnswer}
+                        {/* Правильный ответ для TEXT и IMAGE */}
+                        {(currentQuestion.type === 'TEXT' || currentQuestion.type === 'IMAGE') && currentQuestion.correctAnswer && (
+                          <div className="mt-4">
+                            <span className="font-semibold text-green-600">Правильный ответ: </span>
+                            <span className="text-green-600">{currentQuestion.correctAnswer}</span>
                           </div>
                         )}
                       </div>
 
-                      <button
-                        onClick={isLastQuestion ? handleFinishQuiz : handleNextQuestion}
-                        className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold mb-3"
-                      >
-                        {isLastQuestion ? '🏁 Завершить квиз' : '➡️ Следующий вопрос'}
-                      </button>
+                      <div className="flex gap-3">
+                        <button
+                          onClick={isLastQuestion ? handleFinishQuiz : handleNextQuestion}
+                          className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold transition-all duration-200"
+                        >
+                          {isLastQuestion ? 'Завершить квиз' : 'Следующий вопрос'}
+                        </button>
 
-                      <button
-                        onClick={handleFinishQuiz}
-                        className="w-full px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold"
-                      >
-                        Завершить досрочно
-                      </button>
+                        <button
+                          onClick={handleFinishQuiz}
+                          className="flex-1 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold transition-all duration-200"
+                        >
+                          Завершить досрочно
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -320,35 +327,42 @@ export default function QuizSession() {
                       </p>
                       <h2 className="text-2xl font-bold mb-6">{currentQuestion.questionText}</h2>
 
+                      {/* Изображение для участника (IMAGE и IMAGE_CHOICE) */}
                       {currentQuestion.imageUrl && (
                         <img
                           src={currentQuestion.imageUrl}
                           alt="Question"
-                          className="max-h-64 mx-auto mb-6 rounded"
+                          className="max-h-64 mx-auto mb-6 rounded object-contain"
                         />
                       )}
 
-                      {currentQuestion.type === 'TEXT' ? (
+                      {/* Текстовый ввод для TEXT и IMAGE */}
+                      {(currentQuestion.type === 'TEXT' || currentQuestion.type === 'IMAGE') && (
                         <div className="mb-6">
-                          <label className="block text-sm font-medium mb-2">Ваш ответ</label>
-                          <input
-                            type="text"
+                          <label className="block text-sm font-medium mb-2">
+                            {currentQuestion.type === 'IMAGE' ? 'Ваш ответ на вопрос по картинке' : 'Ваш ответ'}
+                          </label>
+                          <textarea
                             value={textAnswer}
                             onChange={(e) => setTextAnswer(e.target.value)}
                             disabled={answered}
-                            placeholder="Введите ответ"
-                            className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-600 focus:outline-none disabled:bg-gray-100"
+                            placeholder={currentQuestion.type === 'IMAGE' ? "Введите ответ на вопрос по картинке..." : "Введите ответ"}
+                            rows={1}
+                            className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-600 focus:outline-none disabled:bg-gray-100 resize-none"
                           />
                         </div>
-                      ) : (
+                      )}
+
+                      {/* Варианты ответов для MULTIPLE_CHOICE и IMAGE_CHOICE */}
+                      {(currentQuestion.type === 'MULTIPLE_CHOICE' || currentQuestion.type === 'IMAGE_CHOICE') && (
                         <div className="space-y-3 mb-6">
                           {currentQuestion.options?.map((option: any) => (
                             <label
                               key={option.id}
                               className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition ${
                                 selectedOptions.includes(option.id)
-                                  ? 'border-blue-600 bg-blue-50'
-                                  : 'border-gray-300 hover:border-gray-400'
+                                  ? 'border-blue-500 bg-blue-900/50 text-blue-200'
+                                  : 'border-gray-600 bg-gray-800/50 text-gray-300 hover:border-gray-500'
                               } ${answered ? 'cursor-not-allowed opacity-70' : ''}`}
                             >
                               <input
@@ -381,7 +395,7 @@ export default function QuizSession() {
                         disabled={answered}
                         className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 font-semibold text-lg transition"
                       >
-                        {answered ? '✅ Ответ отправлен' : 'Отправить ответ'}
+                        {answered ? 'Ответ отправлен' : 'Отправить ответ'}
                       </button>
                     </div>
                   )}

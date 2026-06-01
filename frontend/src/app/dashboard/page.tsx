@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { useAuthStore } from '@/store/auth'
 import apiClient from '@/utils/api'
 import { toast } from 'react-hot-toast'
+import { User, PlayCircle } from 'lucide-react'
+import { PlusCircle } from 'lucide-react'
 
 interface Quiz {
   id: number
@@ -83,21 +85,23 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#1a1b2e]">
       {/* Header */}
-      <header className="bg-white shadow">
+      <header className="bg-[#2d2f42] shadow-lg border-b border-[#3a3d55]">
         <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-800">QuizApp</h1>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-[#c4b8f5] via-[#7c9df0] to-[#e8a8c8] bg-clip-text text-transparent">
+            QuizApp
+          </h1>
           <div className="flex items-center gap-4">
-            <span className="text-gray-700">{user?.firstName || user?.username}</span>
-            <span className="text-sm bg-blue-100 text-blue-800 px-3 py-1 rounded-full">
+            <span className="text-[#e8eaff]">{user?.firstName || user?.username}</span>
+            <span className="text-sm bg-[#3d4f7a] text-[#c4b8f5] px-3 py-1 rounded-full">
               {user?.role === 'ORGANIZER' ? 'Организатор' : 'Участник'}
             </span>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              className="px-4 py-2 bg-gradient-to-r from-[#f0a0a8] to-[#e8b8c0] text-[#1a1b2e] rounded-lg font-semibold hover:from-[#e8b8c0] hover:to-[#f0c8d0] transition-all duration-200 hover:scale-105 shadow-md"
             >
-              Выход
+              Выйти
             </button>
           </div>
         </div>
@@ -105,13 +109,19 @@ export default function Dashboard() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        {/* Dashboard Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {user?.role === 'ORGANIZER' && (
             <Link href="/quiz-builder/new">
-              <div className="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-lg shadow-lg hover:shadow-xl transition cursor-pointer">
-                <div className="text-3xl mb-2">+</div>
-                <h3 className="font-bold text-lg">Создать квиз</h3>
-                <p className="text-sm opacity-90">Начните создавать новый квиз</p>
+              <div className="group bg-gradient-to-br from-[#2d2f42] to-[#232538] border border-[#3a3d55] rounded-xl p-6 cursor-pointer transition-all duration-300 hover:scale-105 hover:border-[#7c9df0] shadow-lg hover:shadow-xl">
+                <PlusCircle
+                  size={56}
+                  className="mb-3 text-[#7c9df0] group-hover:scale-110 transition-transform duration-300"
+                />
+                <h3 className="text-xl font-bold bg-gradient-to-r from-[#7c9df0] to-[#a898e8] bg-clip-text text-transparent">
+                  Создать квиз
+                </h3>
+                <p className="text-[#b7bad9] text-sm mt-2">Начните создавать новый квиз</p>
               </div>
             </Link>
           )}
@@ -119,19 +129,29 @@ export default function Dashboard() {
           {user?.role === 'PARTICIPANT' && (
             <button
               onClick={() => setShowJoinModal(true)}
-              className="bg-gradient-to-br from-green-500 to-green-600 text-white p-6 rounded-lg shadow-lg hover:shadow-xl transition"
+              className="group bg-gradient-to-br from-[#2d2f42] to-[#232538] border border-[#3a3d55] rounded-xl p-6 cursor-pointer transition-all duration-300 hover:scale-105 hover:border-[#8bcfaa] shadow-lg hover:shadow-xl text-left w-full"
             >
-              <div className="text-3xl mb-2">↳</div>
-              <h3 className="font-bold text-lg">Присоединиться</h3>
-              <p className="text-sm opacity-90">Введите код комнаты</p>
+              <PlayCircle
+                size={56}
+                className="mb-3 text-[#8bcfaa] group-hover:scale-110 transition-transform duration-300"
+              />
+              <h3 className="text-xl font-bold bg-gradient-to-r from-[#8bcfaa] to-[#a8e0c0] bg-clip-text text-transparent">
+                Присоединиться
+              </h3>
+              <p className="text-[#b7bad9] text-sm mt-2">Введите код комнаты</p>
             </button>
           )}
 
           <Link href="/profile">
-            <div className="bg-gradient-to-br from-purple-500 to-purple-600 text-white p-6 rounded-lg shadow-lg hover:shadow-xl transition cursor-pointer">
-              <div className="text-3xl mb-2">👤</div>
-              <h3 className="font-bold text-lg">Профиль</h3>
-              <p className="text-sm opacity-90">История и статистика</p>
+            <div className="group bg-gradient-to-br from-[#2d2f42] to-[#232538] border border-[#3a3d55] rounded-xl p-6 cursor-pointer transition-all duration-300 hover:scale-105 hover:border-[#a898e8] shadow-lg hover:shadow-xl">
+              <User
+                size={56}
+                className="mb-3 text-[#c4b8f5] group-hover:scale-110 transition-transform duration-300"
+              />
+              <h3 className="text-xl font-bold bg-gradient-to-r from-[#a898e8] to-[#c4b8f5] bg-clip-text text-transparent">
+                Профиль
+              </h3>
+              <p className="text-[#b7bad9] text-sm mt-2">История и статистика</p>
             </div>
           </Link>
         </div>
@@ -182,12 +202,12 @@ export default function Dashboard() {
                   {user?.role === 'ORGANIZER' ? (
                     <div className="flex gap-2">
                       <Link href={`/quiz-builder/${quiz.id}`} className="flex-1">
-                        <button className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                        <button className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
                           Редактировать
                         </button>
                       </Link>
                       <Link href={`/quiz-start/${quiz.id}`} className="flex-1">
-                        <button className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
+                        <button className="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200">
                           Запустить
                         </button>
                       </Link>

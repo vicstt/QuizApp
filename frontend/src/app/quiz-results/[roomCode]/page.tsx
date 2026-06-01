@@ -66,7 +66,7 @@ export default function QuizResults() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-xl p-8 mb-8 text-center">
+        <div className="rounded-xl p-8 mb-8 text-center">
           <h1 className="text-4xl font-bold mb-2">🎉 Квиз завершён!</h1>
           <p className="text-xl text-gray-600 mb-4">{session?.quiz?.title}</p>
 
@@ -82,28 +82,24 @@ export default function QuizResults() {
         </div>
 
         {/* Leaderboard */}
-        <div className="bg-white rounded-lg shadow-xl p-8 mb-8">
-          <h2 className="text-3xl font-bold mb-6">Итоговые результаты</h2>
+        <div className="p-8 mb-8">
+          <h2 className="text-3xl font-bold mb-6 text-gray-800">Итоговые результаты</h2>
 
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b-2 border-gray-300">
-                  <th className="text-left py-4 px-4 font-semibold">Место</th>
-                  <th className="text-left py-4 px-4 font-semibold">Участник</th>
-                  <th className="text-right py-4 px-4 font-semibold">Баллы</th>
+                <tr className="border-b border-gray-300">
+                  <th className="text-left py-4 px-4 font-semibold text-gray-600">Место</th>
+                  <th className="text-left py-4 px-4 font-semibold text-gray-600">Участник</th>
+                  <th className="text-right py-4 px-4 font-semibold text-gray-600">Баллы</th>
                 </tr>
               </thead>
               <tbody>
                 {results.map((result, idx) => (
                   <tr
                     key={result.userId}
-                    className={`border-b transition ${
-                      result.userId === user?.id
-                        ? 'bg-blue-50 font-semibold'
-                        : idx % 2 === 0
-                          ? 'bg-white'
-                          : 'bg-gray-50'
+                    className={`border-b border-gray-200 ${
+                      result.userId === user?.id ? 'font-semibold' : ''
                     }`}
                   >
                     <td className="py-4 px-4">
@@ -114,8 +110,8 @@ export default function QuizResults() {
                         {result.userId === user?.id && <span className="text-xs bg-blue-600 text-white px-2 py-1 rounded">You</span>}
                       </div>
                     </td>
-                    <td className="py-4 px-4">{result.username}</td>
-                    <td className="text-right py-4 px-4 font-bold text-lg">{result.score}</td>
+                    <td className="py-4 px-4 text-gray-800">{result.username}</td>
+                    <td className="text-right py-4 px-4 font-bold text-lg text-gray-800">{result.score}</td>
                   </tr>
                 ))}
               </tbody>
@@ -125,16 +121,16 @@ export default function QuizResults() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow p-6 text-center">
+          <div className="rounded-xl p-6 text-center">
             <p className="text-gray-600 mb-2">Всего участников</p>
             <p className="text-4xl font-bold text-blue-600">{results.length}</p>
           </div>
-          <div className="bg-white rounded-lg shadow p-6 text-center">
+          <div className="rounded-xl p-6 text-center">
             <p className="text-gray-600 mb-2">Первое место</p>
             <p className="text-2xl font-bold">{results[0]?.username || 'N/A'}</p>
             <p className="text-xl text-green-600">{results[0]?.score || 0} баллов</p>
           </div>
-          <div className="bg-white rounded-lg shadow p-6 text-center">
+          <div className="rounded-xl p-6 text-center">
             <p className="text-gray-600 mb-2">Средний результат</p>
             <p className="text-4xl font-bold text-yellow-600">
               {results.length > 0

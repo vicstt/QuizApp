@@ -9,7 +9,7 @@ import toast from 'react-hot-toast'
 interface Question {
   id: number
   order: number
-  type: 'TEXT' | 'IMAGE' | 'MULTIPLE_CHOICE'
+  type: 'TEXT' | 'IMAGE' | 'MULTIPLE_CHOICE' | 'IMAGE_CHOICE'
   questionText: string
   imageUrl?: string
   points: number
@@ -20,7 +20,6 @@ interface Question {
 interface QuestionOption {
   id: number
   optionText?: string
-  optionImage?: string
   isCorrect: boolean
   order: number
 }
@@ -28,7 +27,7 @@ interface QuestionOption {
 export default function QuizBuilder() {
   const router = useRouter()
   const params = useParams()
-  const { user } = useAuthStore()
+  const { user, token } = useAuthStore()
   const quizId = params.id as string
   const isNew = quizId === 'new'
 
@@ -101,7 +100,7 @@ export default function QuizBuilder() {
 
   const handleAddQuestion = () => {
     const newQuestion: Question = {
-      id: Math.random(),
+      id: Date.now(),
       order: questions.length,
       type: 'TEXT',
       questionText: '',
@@ -111,12 +110,41 @@ export default function QuizBuilder() {
     setEditingQuestion(newQuestion)
   }
 
+  const handleDeleteQuestion = async (questionId: number) => {
+    if (!confirm('Вы уверены, что хотите удалить этот вопрос?')) {
+      return
+    }
+
+    try {
+      if (!isNew) {
+        const response = await fetch(`http://localhost:5000/api/questions/${questionId}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        })
+
+        if (!response.ok) {
+          const error = await response.json()
+          throw new Error(error.error || 'Ошибка при удалении')
+        }
+      }
+
+      setQuestions(questions.filter(q => q.id !== questionId))
+      toast.success('Вопрос удален')
+    } catch (error: any) {
+      toast.error(error.message || 'Ошибка при удалении вопроса')
+    }
+  }
+
   const handleSaveQuestion = async () => {
     if (!editingQuestion?.questionText.trim()) {
       toast.error('Введите текст вопроса')
       return
     }
 
+    // Валидация для TEXT типа
     if (editingQuestion.type === 'TEXT') {
       if (!(editingQuestion as any).correctAnswer?.trim()) {
         toast.error('Введите правильный ответ для текстового вопроса')
@@ -124,7 +152,41 @@ export default function QuizBuilder() {
       }
     }
 
+    // Валидация для IMAGE типа
+    if (editingQuestion.type === 'IMAGE') {
+      if (!editingQuestion.imageUrl?.trim()) {
+        toast.error('Введите URL изображения')
+        return
+      }
+      if (!(editingQuestion as any).correctAnswer?.trim()) {
+        toast.error('Введите правильный ответ для вопроса с изображением')
+        return
+      }
+    }
+
+    // Валидация для MULTIPLE_CHOICE типа
     if (editingQuestion.type === 'MULTIPLE_CHOICE') {
+      if (!editingQuestion.options || editingQuestion.options.length === 0) {
+        toast.error('Добавьте хотя бы один вариант ответа')
+        return
+      }
+      if (!editingQuestion.options.some((o) => o.isCorrect)) {
+        toast.error('Отметьте правильный вариант ответа')
+        return
+      }
+      const validOptions = editingQuestion.options.filter((o) => o.optionText?.trim())
+      if (validOptions.length === 0) {
+        toast.error('Все варианты должны содержать текст')
+        return
+      }
+    }
+
+    // ✅ НОВАЯ ВАЛИДАЦИЯ для IMAGE_CHOICE типа (картинка + выбор варианта)
+    if (editingQuestion.type === 'IMAGE_CHOICE') {
+      if (!editingQuestion.imageUrl?.trim()) {
+        toast.error('Введите URL изображения')
+        return
+      }
       if (!editingQuestion.options || editingQuestion.options.length === 0) {
         toast.error('Добавьте хотя бы один вариант ответа')
         return
@@ -142,23 +204,28 @@ export default function QuizBuilder() {
 
     try {
       if (!isNew) {
+        // Для IMAGE_CHOICE не отправляем correctAnswer, только options
+        const sendCorrectAnswer = (editingQuestion.type === 'TEXT' || editingQuestion.type === 'IMAGE') 
+          ? (editingQuestion as any).correctAnswer 
+          : null
+        
         await quizAPI.addQuestion(Number(quizId), {
           type: editingQuestion.type,
           questionText: editingQuestion.questionText,
           imageUrl: editingQuestion.imageUrl,
           points: editingQuestion.points,
           order: editingQuestion.order,
-          correctAnswer: (editingQuestion as any).correctAnswer || null,
+          correctAnswer: sendCorrectAnswer,
           options: editingQuestion.options?.map((o, idx) => ({
             optionText: o.optionText || null,
-            optionImage: o.optionImage || null,
             isCorrect: o.isCorrect,
             order: idx,
           })),
         })
+        await fetchQuiz()
+      } else {
+        setQuestions([...questions, editingQuestion])
       }
-
-      setQuestions([...questions, editingQuestion])
       setEditingQuestion(null)
       toast.success('Вопрос добавлен!')
     } catch (error: any) {
@@ -299,7 +366,7 @@ export default function QuizBuilder() {
                     onChange={(e) =>
                       setEditingQuestion({
                         ...editingQuestion,
-                        type: e.target.value as 'TEXT' | 'IMAGE' | 'MULTIPLE_CHOICE',
+                        type: e.target.value as 'TEXT' | 'IMAGE' | 'MULTIPLE_CHOICE' | 'IMAGE_CHOICE',
                       })
                     }
                     className="w-full px-4 py-2 border rounded-lg"
@@ -307,6 +374,7 @@ export default function QuizBuilder() {
                     <option value="TEXT">Текстовый вопрос</option>
                     <option value="IMAGE">Вопрос с изображением</option>
                     <option value="MULTIPLE_CHOICE">Множественный выбор</option>
+                    <option value="IMAGE_CHOICE">Множественный выбор с изображением</option>
                   </select>
                 </div>
 
@@ -326,7 +394,8 @@ export default function QuizBuilder() {
                   />
                 </div>
 
-                {editingQuestion.type === 'IMAGE' && (
+                {/* Для IMAGE и IMAGE_CHOICE - поле URL изображения */}
+                {(editingQuestion.type === 'IMAGE' || editingQuestion.type === 'IMAGE_CHOICE') && (
                   <div className="mb-4">
                     <label className="block text-sm font-medium mb-1">URL изображения</label>
                     <input
@@ -341,6 +410,9 @@ export default function QuizBuilder() {
                       className="w-full px-4 py-2 border rounded-lg"
                       placeholder="https://..."
                     />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Участник увидит это изображение вместе с вопросом
+                    </p>
                   </div>
                 )}
 
@@ -360,8 +432,8 @@ export default function QuizBuilder() {
                   />
                 </div>
 
-                {/* Правильный ответ для TEXT вопросов */}
-                {editingQuestion.type === 'TEXT' && (
+                {/* Правильный ответ для TEXT и IMAGE */}
+                {(editingQuestion.type === 'TEXT' || editingQuestion.type === 'IMAGE') && (
                   <div className="mb-4">
                     <label className="block text-sm font-medium mb-1">Правильный ответ</label>
                     <input
@@ -375,16 +447,15 @@ export default function QuizBuilder() {
                       }
                       className="w-full px-4 py-2 border rounded-lg"
                       placeholder="Введите правильный ответ"
-                      required
                     />
                     <p className="text-xs text-gray-500 mt-1">
-                      Проверка будет чувствительна к регистру
+                      Участник введет ответ текстом, система сравнит с этим значением
                     </p>
                   </div>
                 )}
 
-                {/* Варианты ответов для MULTIPLE_CHOICE */}
-                {editingQuestion.type === 'MULTIPLE_CHOICE' && (
+                {/* Варианты ответов для MULTIPLE_CHOICE и IMAGE_CHOICE */}
+                {(editingQuestion.type === 'MULTIPLE_CHOICE' || editingQuestion.type === 'IMAGE_CHOICE') && (
                   <div className="mb-4">
                     <h4 className="font-medium mb-3">Варианты ответов</h4>
                     <div className="space-y-3 mb-3 max-h-48 overflow-y-auto">
@@ -440,7 +511,7 @@ export default function QuizBuilder() {
                     <button
                       onClick={() => {
                         const newOption: QuestionOption = {
-                          id: Math.random(),
+                          id: Date.now(),
                           optionText: '',
                           isCorrect: false,
                           order: (editingQuestion.options?.length || 0) + 1,
@@ -454,6 +525,9 @@ export default function QuizBuilder() {
                     >
                       + Добавить вариант
                     </button>
+                    <p className="text-xs text-gray-500 mt-2">
+                      Участник выберет правильный вариант(ы)
+                    </p>
                   </div>
                 )}
 
@@ -485,10 +559,16 @@ export default function QuizBuilder() {
                       Вопрос {idx + 1}: {q.questionText}
                     </p>
                     <p className="text-sm text-gray-600">
-                      Тип: {q.type} | Баллы: {q.points}
+                      Тип: {q.type === 'TEXT' ? 'Текстовый' : q.type === 'IMAGE' ? 'С изображением' : q.type === 'MULTIPLE_CHOICE' ? 'Множественный выбор' : 'Изображение + выбор'} | Баллы: {q.points}
+                      {q.imageUrl && <span className="ml-2 text-blue-500">🖼️</span>}
                     </p>
                   </div>
-                  <button className="text-red-600 hover:text-red-800">Удалить</button>
+                  <button
+                    onClick={() => handleDeleteQuestion(q.id)}
+                    className="text-red-600 hover:text-red-800"
+                  >
+                    Удалить
+                  </button>
                 </div>
               </div>
             ))}

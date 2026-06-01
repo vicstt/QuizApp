@@ -24,19 +24,19 @@ export default function Home() {
       <div className="text-center max-w-2xl">
         <h1 className="text-5xl font-bold mb-4 text-gray-800">QuizApp</h1>
         <p className="text-xl text-gray-600 mb-4">
-          Интерактивное приложение для проведения квизов в реальном времени
+          Интерактивное приложение для проведения квизов
         </p>
         <p className="text-lg text-gray-500 mb-12">
           Создавайте квизы, приглашайте участников и смотрите результаты в реальном времени!
         </p>
         <div className="flex gap-4 justify-center">
           <Link href="/login">
-            <button className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-lg font-semibold transition">
+            <button className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-lg font-semibold transition h-12 flex items-center">
               Вход
             </button>
           </Link>
           <Link href="/register">
-            <button className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 text-lg font-semibold transition">
+            <button className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 text-lg font-semibold transition h-12 flex items-center">
               Регистрация
             </button>
           </Link>

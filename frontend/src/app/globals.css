@@ -2,6 +2,326 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Пастельная тёмная тема */
+:root {
+  --bg-primary: #1a1b2e;
+  --bg-secondary: #232538;
+  --bg-card: #2d2f42;
+  --bg-hover: #3a3d55;
+  
+  --text-primary: #e8eaff;
+  --text-secondary: #b7bad9;
+  --text-muted: #8b8db0;
+  
+  --border: #3a3d55;
+  --border-light: #2d2f42;
+  
+  --accent: #7c9df0;
+  --accent-hover: #93aff5;
+  --accent-soft: #3d4f7a;
+  
+  --success: #8bcfaa;
+  --success-hover: #a8e0c0;
+  --danger: #f0a0a8;
+  --danger-hover: #e8b8c0;
+  --warning: #f5d68a;
+  --warning-hover: #f5e0a8;
+  
+  --purple-soft: #a898e8;
+  --purple-hover: #c4b8f5;
+  --gray-soft: #5a5d7a;
+  --gray-hover: #6b6e8a;
+}
+
+/* Базовые стили */
 body {
   font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+}
+
+html, body, #root, .app, .min-h-screen {
+  background: var(--bg-primary) !important;
+}
+
+/* ===== ВСЕ КАРТОЧКИ И ФОНЫ ===== */
+.bg-white, .bg-gray-50, .bg-gray-100, .card, 
+.bg-white.rounded-lg, .bg-white.rounded-xl, .bg-white.shadow {
+  background: var(--bg-card) !important;
+}
+
+.bg-gray-200 {
+  background-color: var(--bg-hover) !important;
+}
+
+/* ===== ЗАГОЛОВОК QuizApp ===== */
+.join-logo, .auth-logo, .nav-brand, h1:first-child {
+  background: linear-gradient(135deg, #c4b8f5, #7c9df0, #e8a8c8) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 20px rgba(124, 157, 240, 0.3) !important;
+}
+
+/* ===== ТЕКСТЫ ===== */
+.text-gray-900, .text-gray-800, .text-gray-700, 
+.text-3xl, .text-xl, .text-lg, .font-semibold {
+  color: var(--text-primary) !important;
+}
+
+.text-gray-600, .text-gray-500, .text-muted, .text-gray-400,
+.text-sm.text-gray-600, .text-sm.text-gray-500 {
+  color: var(--text-secondary) !important;
+}
+
+/* ===== ССЫЛКИ ===== */
+a, .text-blue-600, .text-purple-300, .text-purple-300:hover {
+  color: var(--purple-soft) !important;
+}
+
+a:hover, .text-blue-600:hover {
+  color: var(--purple-hover) !important;
+}
+
+/* ===== ГРАНИЦЫ ===== */
+.border, .border-gray-200, .border-gray-300, 
+.border-gray-100, hr, .divider {
+  border-color: var(--border) !important;
+}
+
+/* ===== ВСЕ КНОПКИ (КРОМЕ КРАСНЫХ И СЕРЫХ) ===== */
+
+/* Кнопка "Создать квиз" на дашборде */
+.flex-between .btn-primary,
+.dash-header button,
+button.bg-blue-600,
+button:has(.fa-plus),
+a.btn-primary {
+  background: linear-gradient(135deg, #7c9df0, #a898e8) !important;
+  color: #1a1b2e !important;
+  font-weight: 600 !important;
+  border: none !important;
+  padding: 8px 20px !important;
+  border-radius: 12px !important;
+  transition: all 0.2s ease !important;
+}
+
+.flex-between .btn-primary:hover,
+button.bg-blue-600:hover,
+a.btn-primary:hover {
+  background: linear-gradient(135deg, #93aff5, #c4b8f5) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(124, 157, 240, 0.3);
+}
+
+/* Кнопка "Профиль" в шапке */
+.nav-user button:not(.bg-red-600),
+.nav-user .btn-secondary,
+header button.bg-gray-100,
+button:has(.avatar),
+button:has(svg):has(+ .avatar) {
+  background: linear-gradient(135deg, #a898e8, #c4b8f5) !important;
+  color: #1a1b2e !important;
+  font-weight: 500 !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 8px 16px !important;
+}
+
+.nav-user button:not(.bg-red-600):hover,
+.nav-user .btn-secondary:hover {
+  background: linear-gradient(135deg, #c4b8f5, #d8c8ff) !important;
+  transform: translateY(-1px);
+}
+
+/* Аватар (кружок с буквой) */
+.avatar {
+  background: linear-gradient(135deg, #a898e8, #c4b8f5) !important;
+  color: #1a1b2e !important;
+  font-weight: bold !important;
+  width: 34px !important;
+  height: 34px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+}
+
+/* Кнопка "История" */
+.nav-user button.bg-gray-100,
+button:has(span):has(+ .avatar) {
+  background: linear-gradient(135deg, #7c9df0, #a898e8) !important;
+  color: #1a1b2e !important;
+}
+
+/* Кнопка "Сохранить" (зелёная) */
+.bg-green-600, button.bg-green-600,
+.px-6.py-2.bg-green-600 {
+  background: linear-gradient(135deg, var(--success), #a8e0c0) !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+  border: none !important;
+}
+
+.bg-green-600:hover, button.bg-green-600:hover {
+  background: linear-gradient(135deg, var(--success-hover), #c0f0d8) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(139, 207, 170, 0.3);
+}
+
+/* Кнопка "Удалить", "Выйти" (розовая) */
+.bg-red-600, button.bg-red-600,
+.px-4.py-2.bg-red-600, .px-6.py-2.bg-red-600 {
+  background: linear-gradient(135deg, var(--danger), #e8b8c0) !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+  border: none !important;
+}
+
+.bg-red-600:hover, button.bg-red-600:hover {
+  background: linear-gradient(135deg, var(--danger-hover), #f0c8d0) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(240, 160, 168, 0.3);
+}
+
+/* Кнопка "Запустить квиз", "Начать квиз" (золотая) */
+.btn-gold, .bg-gold, button:has(.fa-play), .bg-yellow-500,
+.px-4.py-2.bg-yellow-500 {
+  background: linear-gradient(135deg, var(--warning), var(--warning-hover)) !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+  border: none !important;
+}
+
+.btn-gold:hover, .bg-yellow-500:hover {
+  background: linear-gradient(135deg, var(--warning-hover), #f5e8b8) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 214, 138, 0.3);
+}
+
+/* Кнопка "Назад", "Отмена" (серая) */
+.bg-gray-300, button.bg-gray-300, 
+.bg-gray-200, button.bg-gray-200 {
+  background: linear-gradient(135deg, var(--gray-soft), #6b6e8a) !important;
+  color: var(--text-primary) !important;
+  border: none !important;
+}
+
+.bg-gray-300:hover, button.bg-gray-300:hover,
+.bg-gray-200:hover, button.bg-gray-200:hover {
+  background: linear-gradient(135deg, var(--gray-hover), #7a7d9a) !important;
+  transform: translateY(-1px);
+}
+
+/* Кнопка "+ Добавить вопрос" */
+.px-4.py-2.bg-blue-600.text-white.rounded-lg {
+  background: linear-gradient(135deg, #7c9df0, #a898e8) !important;
+  color: #1a1b2e !important;
+}
+
+/* ===== ПОЛЯ ВВОДА ===== */
+input, textarea, select {
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-primary) !important;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(124, 157, 240, 0.2);
+}
+
+/* ===== КАРТОЧКА ЛОГИНА ===== */
+.auth-box {
+  background: rgba(45, 47, 66, 0.95) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(124, 157, 240, 0.2);
+  border-radius: 24px;
+  padding: 32px;
+}
+
+.auth-tab {
+  color: var(--text-muted) !important;
+}
+
+.auth-tab.active {
+  color: var(--purple-soft) !important;
+  border-bottom-color: var(--purple-soft) !important;
+}
+
+.role-card {
+  background: var(--bg-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+.role-card.selected {
+  border-color: var(--purple-soft) !important;
+  background: var(--accent-soft) !important;
+}
+
+/* ===== КАРТОЧКИ КВИЗОВ ===== */
+.quiz-card, .border.rounded-lg {
+  transition: all 0.2s ease;
+}
+
+.quiz-card:hover, .border.rounded-lg:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== ЛИДЕРБОРД ===== */
+.bg-yellow-50 {
+  background: linear-gradient(135deg, #5a4a2d, #4a3d25) !important;
+  border-color: var(--warning) !important;
+}
+
+.bg-yellow-50 .text-yellow-800 {
+  color: var(--warning) !important;
+}
+
+/* ===== СКРОЛЛБАР ===== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gray-soft);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* ===== КАСТОМНЫЕ БЕЙДЖИ ===== */
+.badge, .tag {
+  background-color: var(--bg-hover);
+  color: var(--text-secondary);
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* ===== ТАБЛИЦА ЛИДЕРОВ ===== */
+.lb-row {
+  transition: all 0.2s ease;
+}
+
+.lb-row.top1 {
+  background: linear-gradient(90deg, rgba(245, 214, 138, 0.15), transparent);
+}
+
+/* ===== ТАЙМЕР ===== */
+.timer-ring .ring-fill {
+  stroke: var(--accent);
 }

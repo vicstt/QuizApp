@@ -178,10 +178,12 @@ io.on('connection', (socket) => {
       let isCorrect = false
       let pointsEarned = 0
 
-      if (question.type === 'TEXT') {
+      if (question.type === 'TEXT' || question.type === 'IMAGE') {
+        // Для TEXT и IMAGE сравниваем текстовый ответ
         isCorrect = question.correctAnswer?.toLowerCase().trim() === 
                     textAnswer?.toLowerCase().trim()
-      } else {
+      } else if (question.type === 'MULTIPLE_CHOICE' || question.type === 'IMAGE_CHOICE') {
+        // Для MULTIPLE_CHOICE и IMAGE_CHOICE сравниваем выбранные варианты
         const correctIds = question.options.filter(o => o.isCorrect).map(o => o.id)
         isCorrect = correctIds.length === selectedOptions?.length &&
                     correctIds.every((id: number) => selectedOptions.includes(id))
